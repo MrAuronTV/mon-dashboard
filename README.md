@@ -27,6 +27,15 @@ services:
 
 ```
 
+## Tags de l'image
+
+La liste complete : https://hub.docker.com/r/mraurontv/mon-dashboard/tags
+
+| Tag | Plateforme | Pour quel materiel |
+|---|---|---|
+| `4`, `latest` | `linux/amd64`, `linux/arm64` | PC, mini-PC, Mac ARM |
+| `4-armv7` | `linux/arm/v7` | Raspberry Pi 32 bits |
+
 # Support
 
 Discord : https://discord.gg/dDUXt2J                                                                                                
