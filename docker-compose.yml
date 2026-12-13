@@ -1,0 +1,16 @@
+services:
+  dashboard:
+    build: .
+    image: mon-dashboard:latest
+    container_name: mon-dashboard
+    restart: unless-stopped
+    network_mode: host          # le conteneur voit les vraies cartes du serveur (enp4s0, eth0…)
+    pid: host                   # voit tous les processus du serveur
+    environment:
+      - HOSTROOT=/host/root
+      - LISTEN_PORT=8081        # page sur http://IP-DU-SERVEUR:8081
+      # mot de passe (optionnel) : décommente et change les valeurs
+      # - DASH_USER=admin
+      # - DASH_PASS=mon-mot-de-passe
+    volumes:
+      - /:/host/root:ro         # lecture seule du serveur

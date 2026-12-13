@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon serveur — Tableau de bord</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121a24; --panel2:#0f1721; --line:#1e2b3a;
+    --txt:#e6edf5; --muted:#7f90a5; --cyan:#00d1ff; --green:#5fd67a;
+    --yellow:#ffcc55; --red:#ff5c6c; --violet:#9b7bff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 15% -10%,#142433 0%,var(--bg) 55%);
+    color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);
+    background:rgba(10,16,23,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+  .logo{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;
+    background:linear-gradient(140deg,var(--cyan),var(--violet));color:#04121a}
+  .title{font-weight:600;letter-spacing:.2px}
+  .host{color:var(--muted);font-size:12.5px}
+  .live{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--green)}
+  .live.err{color:var(--red)}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 rgba(95,214,122,.6);
+    animation:pulse 1.8s infinite}
+  @keyframes pulse{70%{box-shadow:0 0 0 9px rgba(95,214,122,0)}100%{box-shadow:0 0 0 0 rgba(95,214,122,0)}}
+  main{padding:18px 20px 40px;max-width:1400px;margin:0 auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
+    border-radius:14px;padding:14px 16px;position:relative;overflow:hidden}
+  .card h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+  .big{font-size:27px;font-weight:650;letter-spacing:-.5px}
+  .big small{font-size:13px;color:var(--muted);font-weight:500;margin-left:4px}
+  .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .bar{height:7px;border-radius:99px;background:#1b2735;margin-top:11px;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:99px;transition:width .7s ease}
+  .grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+  .chart{height:74px;width:100%;display:block}
+  .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+  .legend b{font-weight:600;color:var(--txt)}
+  .sw{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #16222f}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;color:#cfe0ef}
+  .pill{padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;display:inline-block}
+  .ok{background:rgba(95,214,122,.14);color:var(--green)}
+  .warn{background:rgba(255,204,85,.14);color:var(--yellow)}
+  .hot{background:rgba(255,92,108,.14);color:var(--red)}
+  .cores{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px}
+  .core{background:#101a25;border:1px solid #1a2836;border-radius:9px;padding:7px 8px}
+  .core span{font-size:10.5px;color:var(--muted)}
+  .core b{display:block;font-size:15px;margin:2px 0 5px;font-variant-numeric:tabular-nums}
+  .core .bar{margin-top:0;height:5px}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
+  .btn{border:1px solid var(--line);background:#152131;color:var(--txt);border-radius:9px;
+    padding:9px 18px;font:600 13px system-ui,sans-serif;cursor:pointer;transition:.2s}
+  .btn:hover{background:#1b2b3e}
+  .btn.primary{background:linear-gradient(140deg,var(--cyan),#22a9d6);border:none;color:#04121a}
+  .btn:disabled{opacity:.45;cursor:default}
+  .speedrow{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+  .speedrow .actions{display:flex;gap:10px;margin-left:auto}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">M</div>
+  <div>
+    <div class="title" id="hostTitle">mon-serveur — Tableau de bord</div>
+    <div class="host" id="hostSub">chargement…</div>
+  </div>
+  <div class="live" id="live"><span class="dot"></span><span id="liveTxt">connexion…</span></div>
+</header>
+
+<main>
+  <div class="kpis">
+    <div class="card">
+      <h3>CPU</h3>
+      <div class="big" id="cpuBig">—</div>
+      <div class="sub" id="cpuSub">charge —</div>
+      <div class="bar"><i id="cpuBar" style="width:0%;background:linear-gradient(90deg,#00d1ff,#5fd67a)"></i></div>
+    </div>
+    <div class="card">
+      <h3>Mémoire</h3>
+      <div class="big" id="ramBig">—</div>
+      <div class="sub" id="ramSub">cache — · swap —</div>
+      <div class="bar"><i id="ramBar" style="width:0%;background:linear-gradient(90deg,#9b7bff,#00d1ff)"></i></div>
+    </div>
+    <div class="card">
+      <h3>Disque (/)</h3>
+      <div class="big" id="diskBig">—</div>
+      <div class="sub" id="diskSub">—</div>
+      <div class="bar"><i id="diskBar" style="width:0%;background:linear-gradient(90deg,#ffcc55,#ff9b55)"></i></div>
+    </div>
+    <div class="card">
+      <h3>Réseau</h3>
+      <div class="big" id="netBig">—</div>
+      <div class="sub" id="netSub">—</div>
+      <svg class="chart" viewBox="0 0 300 74" preserveAspectRatio="none">
+        <polyline id="netLine" fill="none" stroke="#00d1ff" stroke-width="2" points=""/>
+        <polyline id="netLine2" fill="none" stroke="#5fd67a" stroke-width="1.6" opacity=".8" points=""/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>CPU — usage total</h3>
+      <svg class="chart" style="height:150px" viewBox="0 0 600 150" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#00d1ff" stop-opacity=".45"/>
+            <stop offset="100%" stop-color="#00d1ff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path id="cpuArea" fill="url(#g)" d=""/>
+        <polyline id="cpuLine" fill="none" stroke="#00d1ff" stroke-width="2" points=""/>
+      </svg>
+      <div class="legend">
+        <span><i class="sw" style="background:#00d1ff"></i>user <b id="lgUser">—</b></span>
+        <span><i class="sw" style="background:#9b7bff"></i>system <b id="lgSys">—</b></span>
+        <span><i class="sw" style="background:#7f90a5"></i>idle <b id="lgIdle">—</b></span>
+      </div>
+
+      <h3 style="margin-top:18px">Cœurs</h3>
+      <div class="cores" id="cores"></div>
+    </div>
+
+    <div class="card">
+      <h3>Système</h3>
+      <table>
+        <tr><th>Mesure</th><th style="text-align:right">Valeur</th></tr>
+        <tr><td>Uptime</td><td class="num" id="uptime">—</td></tr>
+        <tr><td>Température</td><td class="num" id="temp">—</td></tr>
+        <tr><td>Processus</td><td class="num" id="procs">—</td></tr>
+        <tr><td>Connexions TCP</td><td class="num" id="tcp">—</td></tr>
+        <tr><td>Charge (1/5/15 min)</td><td class="num" id="load">—</td></tr>
+      </table>
+
+      <h3 style="margin-top:18px">Top processus</h3>
+      <table>
+        <tr><th>Nom</th><th>CPU</th><th style="text-align:right">RAM</th></tr>
+        <tbody id="procRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card">
+      <h3>Disque — entrées/sorties</h3>
+      <svg class="chart" viewBox="0 0 300 74" preserveAspectRatio="none">
+        <polyline id="diskLine" fill="none" stroke="#ffcc55" stroke-width="2" points=""/>
+      </svg>
+      <div class="legend"><span>lecture <b id="dRead">—</b></span><span>écriture <b id="dWrite">—</b></span></div>
+    </div>
+    <div class="card">
+      <h3>Mémoire — détail</h3>
+      <table>
+        <tr><td>Utilisée</td><td class="num" id="mUsed">—</td></tr>
+        <tr><td>Cache</td><td class="num" id="mCache">—</td></tr>
+        <tr><td>Libre</td><td class="num" id="mFree">—</td></tr>
+        <tr><td>Swap</td><td class="num" id="mSwap">—</td></tr>
+      </table>
+      <div class="bar"><i id="mBar" style="width:0%;background:linear-gradient(90deg,#9b7bff,#00d1ff)"></i></div>
+    </div>
+    <div class="card">
+      <h3>Charge &amp; état</h3>
+      <table>
+        <tr><td>Interface réseau</td><td class="num" id="iface">—</td></tr>
+        <tr><td>Processus actifs</td><td class="num" id="procs2">—</td></tr>
+        <tr><td>Cœurs CPU</td><td class="num" id="ncores">—</td></tr>
+        <tr><td>Dernière mesure</td><td class="num" id="lastSeen">—</td></tr>
+      </table>
+      <div class="legend" style="margin-top:12px"><span id="statePill" class="pill ok">en ligne</span></div>
+    </div>
+  </div>
+</main>
+
+  <div class="card" style="margin-top:14px">
+    <h3>Test de débit — téléchargement</h3>
+    <div class="speedrow">
+      <div>
+        <div class="big"><span id="speedVal">0.0</span><small>Mbit/s</small></div>
+        <div class="sub" id="speedSub">flux illimité — clique sur Démarrer</div>
+      </div>
+      <div class="actions">
+        <button id="btnStart" class="btn primary">Démarrer</button>
+        <button id="btnStop" class="btn">Arrêter</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>Tableau de bord personnel — données lues directement sur ton serveur.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const hist = {cpu: [], rx: [], tx: [], disk: []};
+
+const gib = b => (b / 1073741824).toFixed(1);
+const mo = b => (b / 1048576).toFixed(0) + " Mo";
+const mbit = b => (b / 1e6).toFixed(1);
+const kbit = b => (b / 1e3).toFixed(0);
+
+function poly(arr, w, h, max){
+  if(arr.length < 2) return "";
+  const step = w / (arr.length - 1);
+  return arr.map((v,i)=>`${(i*step).toFixed(1)},${(h - Math.min(v,max)/max*h).toFixed(1)}`).join(" ");
+}
+function areaPath(arr, w, h, max){
+  const p = poly(arr, w, h, max);
+  return p ? `M0,${h} L${p.replace(/ /g," L")} L${w},${h} Z` : "";
+}
+function uptimeText(s){
+  const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
+  return (d ? d+" j " : "") + h + " h " + m + " min";
+}
+
+function renderHistory(){
+  $("cpuLine").setAttribute("points", poly(hist.cpu, 600, 150, 100));
+  $("cpuArea").setAttribute("d", areaPath(hist.cpu, 600, 150, 100));
+  const maxNet = Math.max(1, ...hist.rx, ...hist.tx);
+  $("netLine").setAttribute("points", poly(hist.rx, 300, 74, maxNet));
+  $("netLine2").setAttribute("points", poly(hist.tx, 300, 74, maxNet));
+  const maxDisk = Math.max(1, ...hist.disk);
+  $("diskLine").setAttribute("points", poly(hist.disk, 300, 74, maxDisk));
+}
+
+function render(d){
+  const c = d.cpu, m = d.mem, k = d.disk, n = d.net, s = d.sys;
+
+  $("hostTitle").textContent = d.host + " — Tableau de bord";
+  $("hostSub").textContent = `${d.os} · ${c.cores.length} cœurs · ${gib(m.total)} GiB RAM`;
+
+  $("cpuBig").innerHTML = c.total.toFixed(1) + "<small>%</small>";
+  $("cpuSub").textContent = "charge " + c.load.join(" · ");
+  $("cpuBar").style.width = c.total + "%";
+  $("lgUser").textContent = c.user.toFixed(0) + "%";
+  $("lgSys").textContent = c.system.toFixed(0) + "%";
+  $("lgIdle").textContent = Math.max(0, 100 - c.total).toFixed(0) + "%";
+
+  $("ramBig").innerHTML = gib(m.used) + "<small>GiB / " + gib(m.total) + "</small>";
+  const swapPct = m.swap_total ? (m.swap_used / m.swap_total * 100).toFixed(0) : 0;
+  $("ramSub").textContent = `cache ${gib(m.cache)} GiB · swap ${swapPct} %`;
+  $("ramBar").style.width = (m.total ? m.used / m.total * 100 : 0) + "%";
+
+  const usedPct = k.total ? k.used / k.total * 100 : 0;
+  $("diskBig").innerHTML = (k.used / 1073741824).toFixed(0) + "<small>Go / " + (k.total / 1073741824).toFixed(0) + "</small>";
+  $("diskSub").textContent = `libre ${(k.free / 1073741824).toFixed(0)} Go · ${usedPct.toFixed(0)} % utilisé`;
+  $("diskBar").style.width = usedPct + "%";
+
+  $("netBig").innerHTML = mbit(n.rx) + "<small>Mbit/s ↓</small>";
+  $("netSub").textContent = `${mbit(n.tx)} Mbit/s ↑ · ${n.iface}`;
+
+  const cores = $("cores");
+  if (cores.children.length !== c.cores.length){
+    cores.innerHTML = c.cores.map((_,i)=>`
+      <div class="core"><span>cpu${i}</span><b id="c${i}">0%</b>
+      <div class="bar"><i id="cb${i}" style="width:0%;background:linear-gradient(90deg,#00d1ff,#5fd67a)"></i></div></div>`).join("");
+  }
+  c.cores.forEach((v,i)=>{
+    const b = $("c"+i), bar = $("cb"+i);
+    if(b){ b.textContent = v.toFixed(0) + "%"; bar.style.width = v + "%"; }
+  });
+
+  $("uptime").textContent = uptimeText(s.uptime);
+  $("temp").textContent = c.temp === null ? "n/a" : c.temp.toFixed(0) + " °C";
+  $("procs").textContent = s.procs;
+  $("procs2").textContent = s.procs;
+  $("tcp").textContent = s.tcp;
+  $("load").textContent = c.load.join(" · ");
+
+  $("dRead").textContent = mo(k.read) + "/s";
+  $("dWrite").textContent = mo(k.write) + "/s";
+  $("mUsed").textContent = gib(m.used) + " GiB";
+  $("mCache").textContent = gib(m.cache) + " GiB";
+  $("mFree").textContent = gib(m.available) + " GiB";
+  $("mSwap").textContent = gib(m.swap_used) + " GiB";
+  $("mBar").style.width = (m.total ? m.used/m.total*100 : 0) + "%";
+  $("iface").textContent = n.iface;
+  $("ncores").textContent = c.cores.length;
+  $("lastSeen").textContent = new Date(d.ts * 1000).toLocaleTimeString("fr-FR");
+
+  const rows = (d.procs || []).map(p=>{
+    const cls = p.cpu > 60 ? "hot" : p.cpu > 20 ? "warn" : "ok";
+    return `<tr><td>${p.name} <span style="color:#5b6b7d">#${p.pid}</span></td>
+      <td><span class="pill ${cls}">${p.cpu.toFixed(1)}%</span></td>
+      <td class="num">${mo(p.mem)}</td></tr>`;
+  }).join("");
+  $("procRows").innerHTML = rows || '<tr><td colspan="3" style="color:#5b6b7d">—</td></tr>';
+}
+
+async function tick(){
+  try{
+    const r = await fetch("api/stats", {cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    hist.cpu = d.history.cpu; hist.rx = d.history.rx;
+    hist.tx = d.history.tx; hist.disk = d.history.disk;
+    render(d); renderHistory();
+    $("live").classList.remove("err");
+    $("liveTxt").textContent = "temps réel";
+  }catch(e){
+    $("live").classList.add("err");
+    $("liveTxt").textContent = "hors ligne";
+  }
+}
+tick();
+setInterval(tick, 2000);
+
+/* ---------------- test de débit ---------------- */
+let dlCtrl = null;
+
+function speedUI(mbits, bytes, secs, txt){
+  $("speedVal").textContent = mbits.toFixed(1);
+  $("speedSub").textContent = txt || `${(bytes / 1048576).toFixed(0)} Mio reçus en ${secs.toFixed(1)} s · flux illimité`;
+}
+
+async function startTest(){
+  if(dlCtrl) return;
+  dlCtrl = new AbortController();
+  $("btnStart").disabled = true;
+  $("btnStop").disabled = false;
+  speedUI(0, 0, 0, "connexion…");
+  const t0 = performance.now();
+  let bytes = 0, lastT = t0, lastB = 0, peak = 0;
+  try{
+    const r = await fetch("api/stream", {signal: dlCtrl.signal, cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    const reader = r.body.getReader();
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      bytes += value.length;
+      const now = performance.now();
+      if(now - lastT >= 500){
+        const mb = (bytes - lastB) * 8 / ((now - lastT) / 1000) / 1e6;
+        peak = Math.max(peak, mb);
+        lastT = now; lastB = bytes;
+        speedUI(mb, bytes, (now - t0) / 1000);
+      }
+    }
+  }catch(e){
+    /* arrêt demandé par l'utilisateur */
+  }
+  const secs = (performance.now() - t0) / 1000;
+  const avg = secs > 0 ? bytes * 8 / secs / 1e6 : 0;
+  speedUI(avg, bytes, secs, `moyenne ${avg.toFixed(1)} Mbit/s · pic ${peak.toFixed(1)} · ${(bytes/1048576).toFixed(0)} Mio en ${secs.toFixed(1)} s`);
+  dlCtrl = null;
+  $("btnStart").disabled = false;
+  $("btnStop").disabled = true;
+}
+
+function stopTest(){
+  if(dlCtrl){ dlCtrl.abort(); }
+}
+
+$("btnStart").addEventListener("click", startTest);
+$("btnStop").addEventListener("click", stopTest);
+$("btnStop").disabled = true;
+</script>
+</body>
+</html>
