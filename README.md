@@ -1,6 +1,12 @@
+# Tableau de bord serveur
+
 Tableau de bord web pour serveur Linux : CPU, RAM, disque, reseau. Python, sans dependance.
 
-<img width="1917" height="961" alt="image" src="https://github.com/MrAuronTV/mon-dashboard/blob/main/apercu.png?raw=true" />
+<img width="1917" height="961" alt="Apercu du tableau de bord" src="https://github.com/MrAuronTV/mon-dashboard/blob/main/apercu.png?raw=true" />
+
+Une seule page, un seul fichier Python. Aucune bibliotheque a installer. Le programme lit directement `/proc` et `/sys` du serveur.
+
+Fait maison : pas de Netdata, pas de Beszel, pas d'agent externe.
 
 # Usage
 
@@ -33,8 +39,8 @@ La liste complete : https://hub.docker.com/r/mraurontv/mon-dashboard/tags
 
 | Tag | Plateforme | Pour quel materiel |
 |---|---|---|
-| `4`, `latest` | `linux/amd64`, `linux/arm64` | PC, mini-PC, Mac ARM |
-| `4-armv7` | `linux/arm/v7` | Raspberry Pi 32 bits |
+| `latest-amd64` | `linux/amd64`, `linux/arm64` | PC, mini-PC, Mac ARM |
+| `latest-armv7` | `linux/arm/v7` | Raspberry Pi 32 bits |
 
 # Support
 
